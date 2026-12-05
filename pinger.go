@@ -1,8 +1,10 @@
 package ping
 
 import (
+	"net"
 	"os"
 	"sync"
+	"syscall"
 
 	"golang.org/x/net/icmp"
 )
@@ -83,11 +85,11 @@ func newPinger(network4, bind4, network6, bind6 string) (*Pinger, error) {
 
 	if conn4 != nil {
 		pinger.wg.Add(1)
-		go pinger.receiver(ProtocolICMP, pinger.conn4)
+		go pinger.receiver(ProtocolICMP, socket(conn4))
 	}
 	if conn6 != nil {
 		pinger.wg.Add(1)
-		go pinger.receiver(ProtocolICMPv6, pinger.conn6)
+		go pinger.receiver(ProtocolICMPv6, socket(conn6))
 	}
 
 	return &pinger, nil
@@ -106,7 +108,24 @@ func connectICMP(network, address string) (*icmp.PacketConn, error) {
 		return nil, nil
 	}
 
-	return icmp.ListenPacket(network, address)
+	conn, err := icmp.ListenPacket(network, address)
+	if err != nil {
+		return nil, err
+	}
+	if err := enableTimestamps(socket(conn).(syscall.Conn)); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+// socket returns the socket underneath conn. The receivers read from it
+// directly to get the kernel's receive timestamps.
+func socket(conn *icmp.PacketConn) net.PacketConn {
+	if p := conn.IPv4PacketConn(); p != nil {
+		return p.PacketConn
+	}
+	return conn.IPv6PacketConn().PacketConn
 }
 
 func (pinger *Pinger) close(conn *icmp.PacketConn) {

@@ -26,7 +26,7 @@ Some sample programs are provided in `cmd/`:
 - [x] Privileged and unprivileged (UDP) support
 - [x] configurable retry amount and timeout duration
 - [x] configurable payload size (and content)
-- [x] round trip time measurement
+- [x] round trip time measurement, using kernel receive timestamps on Linux and Darwin
 
 ## Usage
 
