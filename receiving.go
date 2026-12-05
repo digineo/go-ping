@@ -15,22 +15,16 @@ import (
 // currently running requests.
 func (pinger *Pinger) receiver(proto int, conn net.PacketConn) {
 	rb := make([]byte, 1500)
+	oob := make([]byte, timestampSpace)
 
 	// read incoming packets
 	for {
-		if n, source, err := conn.ReadFrom(rb); err != nil {
+		if n, ip, tRecv, err := readPacket(proto, conn, rb, oob); err != nil {
 			if netErr, ok := err.(net.Error); !ok || !netErr.Temporary() { //nolint:staticcheck
 				break // socket gone
 			}
 		} else {
-			var ip net.IP
-			switch addr := source.(type) {
-			case *net.IPAddr:
-				ip = addr.IP
-			case *net.UDPAddr:
-				ip = addr.IP
-			}
-			pinger.receive(proto, rb[:n], ip, time.Now())
+			pinger.receive(proto, rb[:n], ip, tRecv)
 		}
 	}
 
